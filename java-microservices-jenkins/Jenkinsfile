@@ -14,6 +14,7 @@ pipeline {
             agent { label 'linux' }
             steps {
                 checkout scm
+                sh 'pwd && ls -la && find . -name pom.xml'
                 echo "Checked out commit: ${env.GIT_COMMIT}"
             }
         }
