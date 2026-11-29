@@ -1,0 +1,54 @@
+pipeline {
+    agent none
+    options {
+        timestamps()
+        skipDefaultCheckout(true)
+        disableConcurrentBuilds()
+        timeout(time: 30, unit: 'MINUTES')
+    }
+    stages {
+        stage('Checkout') {
+            agent { label 'linux' }
+            steps {
+                checkout scm
+                echo "Checked out commit: ${env.GIT_COMMIT}"
+            }
+        }
+        stage('Build and Test Microservices') {
+            parallel {
+                stage('Employee Service') {
+                    agent { label 'linux' }
+                    steps {
+                        checkout scm
+                        dir('employee-service') { sh 'mvn -B clean verify' }
+                    }
+                    post { always { junit allowEmptyResults: true, testResults: 'employee-service/target/surefire-reports/*.xml' } }
+                }
+                stage('Department Service') {
+                    agent { label 'linux' }
+                    steps {
+                        checkout scm
+                        dir('department-service') { sh 'mvn -B clean verify' }
+                    }
+                    post { always { junit allowEmptyResults: true, testResults: 'department-service/target/surefire-reports/*.xml' } }
+                }
+            }
+        }
+        stage('CI Summary') {
+            agent { label 'linux' }
+            steps {
+                echo "Build: ${env.BUILD_NUMBER}"
+                echo "Job: ${env.JOB_NAME}"
+                echo "URL: ${env.BUILD_URL}"
+                echo "Workspace: ${env.WORKSPACE}"
+                echo "Agent: ${env.NODE_NAME}"
+                echo "Result: ${currentBuild.currentResult}"
+            }
+        }
+    }
+    post {
+        success { echo 'Both microservices passed CI.' }
+        failure { echo 'Review failed stage, logs and test reports.' }
+        always { echo "Finished ${env.BUILD_TAG}" }
+    }
+}
